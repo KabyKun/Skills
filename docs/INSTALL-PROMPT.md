@@ -21,7 +21,7 @@ la conversation. `npx skills` ecrit sur le **disque** (`~/.claude/skills`,
 
 ```
 Installe le plugin interne BL Informatique :
-1. `claude plugin marketplace add https://git.pandem.fr/outage.sh/Skills.git`
+1. `claude plugin marketplace add https://github.com/KabyKun/Skills.git`
 2. `claude plugin install skills@bli-skills --scope user --yes`
 3. `claude plugin list` : verifie que skills@bli-skills est enabled et que
    l'inventaire contient odoo-assistance-tickets.
@@ -31,19 +31,19 @@ Puis dis-moi de lancer /reload-plugins (ou de redemarrer la session).
 Variante sans plugin (dossiers de skills) :
 
 ```
-Execute `DISABLE_TELEMETRY=1 npx skills add https://git.pandem.fr/outage.sh/Skills.git -g -y --copy`
+Execute `DISABLE_TELEMETRY=1 npx skills add https://github.com/KabyKun/Skills.git -g -y --copy`
 puis `npx skills list -g` et confirme que odoo-assistance-tickets est installe.
 ```
 
 ## 2. Prompt pour OMP / Codex / Cursor / Gemini CLI (0 clic)
 
 ```
-Execute `npx skills add https://git.pandem.fr/outage.sh/Skills.git -g -y --copy`,
+Execute `npx skills add https://github.com/KabyKun/Skills.git -g -y --copy`,
 puis `npx skills list -g`. Confirme que le skill odoo-assistance-tickets apparait.
 ```
 
 OMP peut aussi passer par son marketplace :
-`omp plugin marketplace add https://git.pandem.fr/outage.sh/Skills.git`
+`omp plugin marketplace add https://github.com/KabyKun/Skills.git`
 puis `omp plugin install skills@bli-skills`.
 
 ## 3. Prompt pour le chat de l'app Claude (1 clic, pas 0)
@@ -55,7 +55,7 @@ Il faut que Claude puisse lire le fichier : URL **publique**, ou contenu colle.
 Depot public / miroir public :
 
 ```
-Installe ce skill : https://git.pandem.fr/outage.sh/Skills/raw/branch/main/skills/odoo-assistance-tickets/SKILL.md
+Installe ce skill : https://github.com/KabyKun/Skills/raw/branch/main/skills/odoo-assistance-tickets/SKILL.md
 Lis-le, puis cree un fichier .skill que je peux enregistrer dans mon compte.
 Dis-moi quand le bouton Save skill est pret.
 ```

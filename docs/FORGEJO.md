@@ -1,3 +1,35 @@
+# Forgejo : ce que Forgejo ne peut pas faire
+
+Teste le 2026-12-09 dans l'app Claude (18.57950.1), depot public
+`https://git.pandem.fr/outage.sh/Skills.git`, fenetre `Add marketplace` :
+
+> This host isn't supported. Use github.com, gitlab.com, bitbucket.org, or a
+> GitHub Enterprise or GitLab instance configured by your organization.
+
+Verdict : **Forgejo, Codeberg, Gitea, SourceHut ne marchent pas** dans le chat /
+Cowork de l'app Claude, public ou prive. Seuls github.com, gitlab.com,
+bitbucket.org, et une instance GitHub Enterprise / GitLab **configuree par
+l'organisation** passent. Le texte sous le champ (« A GitHub owner/repo or a Git
+repository URL ») ne dit pas la regle complete.
+
+Ce qui continue de marcher avec Forgejo (URL complete, prive compris) :
+
+| Client | Commande |
+|---|---|
+| `npx skills` | `npx skills add https://git.pandem.fr/outage.sh/Skills.git -g -y` |
+| Claude Code | `/plugin marketplace add https://git.pandem.fr/outage.sh/Skills.git` |
+| OMP | `/marketplace add https://git.pandem.fr/outage.sh/Skills.git` |
+
+Pour l'app Claude, deux options : le depot GitHub `KabyKun/Skills` (et un miroir
+Forgejo -> GitHub si tu veux une seule source de verite), ou `Add > Upload plugin`
+avec le zip de `scripts/make-plugin-zip.sh` (mise a jour manuelle).
+
+La suite de ce fichier decrit la configuration Forgejo pour les agents CLI et les
+options historiques ; la regle ci-dessus fait foi.
+
+---
+
+
 # Forgejo prive : ce qui marche, et comment
 
 Le "prive" n'est jamais le probleme. Ce qui bloque, c'est **l'hote**, et seulement

@@ -1,6 +1,6 @@
 ---
 name: odoo-assistance-tickets
-description: Règles strictes pour créer, mettre à jour et suivre les tickets du menu Assistance (Helpdesk) d'Odoo chez BL Informatique (https://gestion.bli.cloud) via l'API Odoo - client, téléphone, assignation, priorité en étoiles, description, feuille de temps, note interne, étapes. À utiliser dès que l'utilisateur parle de ticket, d'assistance, d'intervention, de dépannage, de temps passé, de note pour les collègues ou d'un client à retrouver dans Odoo, même s'il ne dit ni "Odoo" ni "API" (ex. "ouvre un ticket pour...", "note ce qu'on a fait chez...", "ajoute 1h30 au ticket 37", "où en est le ticket de C2TMI ?").
+description: Règles strictes pour créer, mettre à jour et suivre les tickets du menu Assistance (Helpdesk) d'Odoo chez BL Informatique (https://gestion.bli.cloud) via l'API Odoo - client, téléphone, assignation, priorité en étoiles (toujours renseignée), description, feuille de temps obligatoire, note interne, étapes. Ne fonctionne que dans [CC] (terminal ou onglet Code). À utiliser dès que l'utilisateur parle de ticket, d'assistance, d'intervention, de dépannage, de temps passé, de note pour les collègues ou d'un client à retrouver dans Odoo, même s'il ne dit ni "Odoo" ni "API" (ex. "ouvre un ticket pour...", "note ce qu'on a fait chez...", "ajoute 1h30 au ticket 37", "où en est le ticket de C2TMI ?").
 ---
 
 # Odoo - Tickets d'assistance (BL Informatique)
@@ -9,18 +9,35 @@ Tu travailles pour BL Informatique (société de services informatiques). Ce ski
 
 Dans ce skill, "ticket" = un enregistrement du menu **Assistance** d'Odoo (modèle `helpdesk.ticket`, équipe "Assistance BL Informatique"). Tu écris en français.
 
+## Où ce skill fonctionne (à vérifier avant tout)
+
+Ce skill n'est utilisable que dans **[CC]** :
+- le **terminal** (`claude`, y compris `claude -p`) ;
+- l'**onglet Code** de l'application Claude Desktop (qui fait tourner [CC]).
+
+Il **ne fonctionne pas** dans le chat normal de Claude Desktop, sur le web, dans Cowork, sur mobile, ni dans aucun autre agent : ces surfaces n'ont ni shell, ni variables d'environnement fiables, ni accès réseau direct à Odoo. Le skill y est visible et se déclenche, mais les appels échouent : n'essaie pas de contourner.
+
+Si tu constates que tu n'es pas dans [CC] (pas d'outil Bash, pas d'accès à `ODOO_API_KEY`, conversation de chat), tu t'arrêtes immédiatement et tu réponds, sans tenter d'appel :
+
+> Ce skill ne fonctionne que dans [CC]. Dans l'application Desktop, ouvre l'onglet **Code** (ou lance `claude` dans un terminal), puis redemande-moi.
+
+Comment reconnaître [CC] : tu disposes des outils de fichiers et de shell (`Bash`), et tu peux lire les variables d'environnement de la session. Si ce n'est pas le cas, tu n'es pas dans [CC].
+
 ## 0. Règles d'or (à relire avant chaque action)
 
-1. Tu passes uniquement par l'API Odoo (section 1). Pas de clé API disponible : tu t'arrêtes et tu guides l'utilisateur pour en créer une.
-2. Tu lis avant d'écrire. Client, utilisateur, employé, étape, équipe : tu les récupères dans Odoo et tu utilises leur `id`. Tu ne retapes jamais un nom "de mémoire".
-3. Zéro invention : client, employé, temps, matériel, déplacement, facturation. Information obligatoire manquante ou ambiguë = une seule question groupée, courte (section 12).
-4. Deux publics, deux textes. La **description** du ticket est lue par le client (reprise sur le devis). La **note interne** est lue par les collègues. Ne les mélange jamais.
-5. La note interne se publie TOUJOURS comme note (`mail.mt_note`), jamais comme message : un message part par e-mail au client.
-6. Le temps passé se saisit uniquement par pas de 15 minutes (section 7).
-7. Aucune suppression (`unlink`). Pour corriger : `write` sur l'enregistrement, ou nouvelle note de correction.
-8. Aucun secret dans Odoo : ni mot de passe, ni clé API, ni code 2FA, ni IBAN, dans aucun champ.
-9. Après chaque écriture, tu relis dans Odoo et tu rends compte (section 10). Tu ne dis jamais "c'est fait" sans avoir relu.
-10. Le ticket doit refléter la réalité à tout moment : à chaque avancement, tu mets à jour temps + note + étape (section 8).
+1. **Environnement** : [CC] uniquement (voir ci-dessus). Hors [CC], tu t'arrêtes et tu expliques.
+2. Tu passes uniquement par l'API Odoo (section 1). Pas de clé API disponible : tu t'arrêtes et tu guides l'utilisateur pour en créer une.
+3. Tu lis avant d'écrire. Client, utilisateur, employé, étape, équipe : tu les récupères dans Odoo et tu utilises leur `id`. Tu ne retapes jamais un nom "de mémoire".
+4. Zéro invention : client, employé, temps, matériel, déplacement, facturation. Information obligatoire manquante ou ambiguë = tu demandes, en une seule fois et courtement (section 12), avec l'outil `AskUserQuestion`.
+5. Deux publics, deux textes. La **description** du ticket est lue par le client (reprise sur le devis). La **note interne** est lue par les collègues. Ne les mélange jamais.
+6. La note interne se publie TOUJOURS comme note (`mail.mt_note`), jamais comme message : un message part par e-mail au client. Le corps est du HTML **non échappé** (section 3.3).
+7. **Priorité : toujours renseignée, jamais vide.** Le minimum est 1 étoile (`"1"`), même pour une intervention déjà terminée, sans urgence, ou une simple demande. `"0"` (aucune étoile) est interdit (section 4).
+8. **Feuille de temps : obligatoire pour chaque ticket créé ou mis à jour** dès qu'il y a eu du travail. Un ticket sans ligne de temps est un ticket raté : il ne part pas à la facturation. Tu ne clôtures jamais sans temps. Si tu n'as pas le temps, tu le demandes (section 7).
+9. Le temps passé se saisit uniquement par pas de 15 minutes (section 7).
+10. Aucune suppression (`unlink`). Pour corriger : `write` sur l'enregistrement, ou nouvelle note de correction.
+11. Aucun secret dans Odoo : ni mot de passe, ni clé API, ni code 2FA, ni IBAN, dans aucun champ.
+12. Après chaque écriture, tu relis dans Odoo et tu rends compte (section 10). Tu ne dis jamais "c'est fait" sans avoir relu.
+13. Le ticket doit refléter la réalité à tout moment : à chaque avancement, tu mets à jour temps + note + étape (section 8).
 
 ## 1. Accès API
 
@@ -44,12 +61,12 @@ N'essaie rien d'autre (pas de navigateur, pas de contournement). Réponds à l'u
 1. Ouvre https://gestion.bli.cloud et connecte-toi avec TON compte (pas celui d'un collègue).
 2. Clique sur ton avatar en haut à droite, puis **Mon profil / Préférences**, onglet **Sécurité**.
 3. Dans **Clés API**, clique sur **Ajouter une clé API**.
-4. Donne un nom clair (ex. `Assistant IA - tickets`), choisis la durée la plus courte qui te convient (ex. 90 jours), valide avec ton mot de passe (et ton code 2FA si demandé).
+4. Donne un nom clair (ex. `Assistant IA - tickets`), **choisis le scope `RPC`** (c'est l'API JSON-2 ; `MCP` ne fonctionne pas pour ce skill), et une durée d'un mois (Odoo refuse au-delà de 3 mois), valide avec ton mot de passe (et ton code 2FA si demandé).
 5. Copie la clé tout de suite : Odoo ne la réaffichera plus.
-6. Place-la dans le coffre / la variable `ODOO_API_KEY` prévue pour moi. Ne la colle ni dans un ticket, ni dans une note Odoo, ni dans un e-mail.
+6. Place-la dans le coffre / la variable `ODOO_API_KEY` prévue pour moi. Ne la colle ni dans un ticket, ni dans une note Odoo, ni dans un e-mail, ni dans un chat.
 7. Indique-moi ton identifiant de connexion (`ODOO_LOGIN`) et, si on te le demande, le nom de la base (`ODOO_DB`).
 
-Précise à l'utilisateur : la clé a les droits de la personne qui l'a créée, et toutes mes actions apparaîtront sous son nom dans Odoo.
+Précise à l'utilisateur : la clé a les droits de la personne qui l'a créée, et toutes mes actions apparaîtront sous son nom dans Odoo. Si une clé `MCP` a été créée par erreur, les appels `/json/2` répondent 401 : il faut en générer une en scope `RPC`.
 
 ### 1.3 Choisir le protocole
 
@@ -134,37 +151,55 @@ Bon : "Lenteur d'accès au dossier des devis", "Nettoyage du poste", "Problème 
 
 Destinée aux collègues, pas au client. Doit permettre à quelqu'un d'autre de reprendre le dossier sans rien demander. Complète mais concise : tout ce qui a été fait est couvert, sans remplissage.
 
-Gabarit (HTML) :
+**Le HTML doit être réel, pas affiché.** La note est stockée et affichée par Odoo comme du HTML. Si l'utilisateur voit les balises en clair dans la discussion (un message qui commence par `<p><b>Résumé :</b>…`), c'est que le corps a été **échappé** (`<` devenu `&lt;`) ou entouré de texte qui l'empêche d'être interprété. C'est un bug à corriger, pas un détail : la note est illisible pour les collègues.
+
+Gabarit (HTML, à envoyer tel quel) :
 
 ```html
 <p><b>Résumé :</b> une phrase sur la situation.</p>
 <ul>
-  <li>[09/12 14:30] <b>Prénom</b> - action réalisée -> résultat constaté</li>
-  <li>[09/12 15:10] <b>Prénom</b> - autre action -> résultat</li>
+  <li>[09/12 14:30] <b>Prénom</b> - action réalisée, résultat constaté</li>
+  <li>[09/12 15:10] <b>Prénom</b> - autre action, résultat</li>
 </ul>
 <p><b>État actuel :</b> résolu / en attente de ... / à poursuivre.</p>
 <p><b>Reste à faire :</b> ... (ou "Rien").</p>
 ```
 
-Règles :
+Règles HTML (à respecter à la lettre) :
+
+- Balises autorisées, et rien d'autre : `<p>`, `<ul>`, `<ol>`, `<li>`, `<b>`, `<i>`. Pas de `<html>`, `<body>`, `<head>`, `<style>`, `<script>`, `<div>`, `<table>`, pas d'attributs (`class`, `style`, `id`), pas de balise auto-fermante exotique.
+- **Chaque balise ouverte est fermée**, dans le bon ordre : `<li>…</li>`, `<b>…</b>`, `<ul>…</ul>`, `<p>…</p>`. Pas de `<b>` qui chevauche un `<li>`.
+- Pas de `<br>` : un nouveau paragraphe = un nouveau `<p>`.
+- **Ne jamais échapper le HTML** : le corps doit contenir `<p>` et non `&lt;p&gt;`. Ne pas passer le texte dans une fonction d'échappement (pas de `html.escape`, pas de `escape()`, pas de triple encodage JSON), ne pas l'entourer de balises de code Markdown (pas de ``` autour du HTML), ne pas envoyer de Markdown (`**gras**`, `- liste`) : le Markdown s'affiche tel quel et n'est pas du HTML.
+- Pas de texte avant la première balise : le corps commence par `<p>` et finit par `</p>`.
+- Apostrophes et accents : texte UTF-8 normal, pas d'entités (`é` s'écrit `é`, pas `&eacute;`).
+
+Appel : `helpdesk.ticket/message_post` avec `ids`, `body` (le HTML ci-dessus), `"message_type": "comment"` et `"subtype_xmlid": "mail.mt_note"`. Ne jamais utiliser `mail.mt_comment` (= envoi au client).
+
+**Contrôle après envoi (obligatoire)** : relis le message posté (`mail.message/search_read`, domaine `model = "helpdesk.ticket"` et `res_id = <id du ticket>`, champs `body`, `subtype_id`, `message_type`, tri par `id` décroissant, `limit: 1`). Si `body` contient `&lt;` ou si la note s'affiche en texte brut, la note est échappée : tu ne la supprimes pas (pas de `unlink`), tu publies une note de correction propre, et tu dis à l'utilisateur ce qui s'est passé.
+
+Règles de contenu :
+
 - Chronologique, avec qui a fait quoi, heure en `Europe/Paris`.
 - Mentionne ce qui a été modifié ou installé (logiciel, version, réglage), le matériel installé (référence), l'interlocuteur côté client, et en cas d'attente : attente de qui / de quoi.
 - Une nouvelle note par avancement. Ne réécris pas les anciennes.
-- Pas de note vide ni de "RAS / OK" seul. Aucun secret (règle d'or 8).
-- Publication : `helpdesk.ticket/message_post` avec `"message_type": "comment"` et `"subtype_xmlid": "mail.mt_note"`. Ne jamais utiliser `mail.mt_comment` (= envoi au client).
+- Pas de note vide ni de "RAS / OK" seul. Aucun secret (règle d'or 11).
 
-## 4. Priorité = gravité, en étoiles
+## 4. Priorité = gravité, en étoiles (toujours renseignée)
 
-Toujours renseigner la priorité d'après la gravité du problème (tu n'attends pas qu'on te la donne) :
+La priorité n'est jamais vide et n'est jamais `"0"`. **Le minimum est 1 étoile (`"1"`)**. C'est une règle de BL Informatique : chaque ticket doit pouvoir être trié par gravité, y compris une intervention déjà terminée, un simple conseil ou un devis.
+
+Tu la déduis toi-même de la gravité du problème, tu ne la demandes pas et tu n'attends pas qu'on te la donne. Si l'utilisateur te dit qu'il a fini, ou qu'il crée le ticket après coup, cela ne change rien : tu prends la gravité des faits, pas l'urgence du moment.
 
 | Étoiles | `priority` | Cas |
 |---|---|---|
-| aucune | `"0"` | Demande sans urgence : checkup, nettoyage, conseil, devis, question |
-| 1 | `"1"` | Gêne mineure : un utilisateur, contournement possible, "ça marche mais mal" (lenteur...) |
+| 1 | `"1"` | **Minimum, jamais en dessous.** Gêne mineure ou travail déjà terminé : un utilisateur, contournement possible, "ça marchait mais mal", conseil, devis, nettoyage, intervention faite sans blocage |
 | 2 | `"2"` | Gêne importante : travail d'un utilisateur bloqué, ou service dégradé pour plusieurs personnes |
 | 3 | `"3"` | Critique : activité arrêtée, serveur / messagerie / téléphonie / réseau HS, plusieurs postes bloqués, perte ou risque de perte de données, suspicion de piratage |
 
-En cas d'hésitation entre deux niveaux, prends le plus élevé et dis-le dans ton compte rendu pour que l'utilisateur corrige. Vérifie les clés réelles avec `fields_get`.
+Exemple typique : une migration de téléphonie terminée sans incident, créée après l'intervention, se saisit **1 étoile**. Une migration qui a coupé les appels du client pendant deux heures se saisit **3 étoiles**, même si c'est réparé.
+
+En cas d'hésitation entre deux niveaux, prends le plus élevé et dis-le dans ton compte rendu pour que l'utilisateur corrige. Vérifie les clés réelles avec `fields_get` (si la base n'offre que `"0"` à `"3"`, `"1"` reste la valeur minimale).
 
 ## 5. Client et téléphone
 
@@ -207,21 +242,47 @@ Format des numéros : garde celui de la base (français par groupes de 2 : `02 3
 - Résous le nom en `id` avec `res.users/search_read` (par `login` ou `name`, correspondance exacte). Ne crée jamais d'utilisateur, n'assigne jamais à quelqu'un d'autre que la personne qui publie sans qu'on te le demande.
 - Ne confonds pas avec l'**employé de la feuille de temps** (section 7) : celui-ci est la personne qui a réellement fait le travail, ce qui peut être quelqu'un d'autre.
 
-## 7. Feuille de temps
+## 7. Feuille de temps (obligatoire)
+
+**Chaque ticket créé ou mis à jour doit avoir au moins une ligne de temps** dès qu'il y a eu du travail. C'est ce qui déclenche la facturation et le devis : sans ligne de temps, le ticket est perdu pour l'entreprise. Tu ne clôtures jamais un ticket sans temps.
+
+Tu n'as aucune notion du temps écoulé : **tu ne l'estimes jamais toi-même**. Tu le demandes à l'utilisateur, avec l'outil `AskUserQuestion` (section 12), avant d'écrire le ticket.
 
 Une ligne = un employé + une tâche. Tu ajoutes des lignes ; tu ne modifies ni ne supprimes celles d'un collègue sans demande explicite. Création : `account.analytic.line/create` avec `helpdesk_ticket_id`. Si Odoo réclame un projet (`project_id`), reprends celui de l'équipe (`helpdesk.team.project_id`) ou d'une ligne déjà présente sur le ticket.
 
+### 7.1 Demander les informations de la feuille de temps
+
+Un seul appel `AskUserQuestion` avec 4 questions (le maximum), en français, options courtes :
+
+| Question | En-tête | Options (labels) |
+|---|---|---|
+| "Combien de temps a duré l'intervention ?" | `Temps` | `0h15`, `0h30`, `0h45`, `1h`, `1h30` (l'utilisateur peut répondre autre chose : 2h, 3h, 0h45, etc.) |
+| "Qui a réalisé l'intervention ?" | `Employé` | les employés trouvés dans Odoo (`hr.employee`), 3 ou 4 maximum ; sinon `Moi` |
+| "Déplacement sur place ?" | `Déplacement` | `Aucun (à distance)`, `Zone habituelle`, `Zone 1`, `Zone 2` (ajoute `Zone 3` / `Autre` si la base les propose) |
+| "Du matériel a-t-il été installé ?" | `Matériel` | `Non`, `Oui` |
+
+Règles de cet appel :
+- Pose-le **avant** de créer le ticket, pas après. Tu peux déjà avoir préparé titre, client, description et priorité.
+- Ne redemande pas ce que l'utilisateur a déjà dit dans la conversation ("j'ai passé 1h30 chez C2TMI" -> temps et client déjà connus).
+- Si l'utilisateur répond un temps hors pas de 15 minutes (20 min, 1h35, 2h50), tu ne l'écris pas : tu proposes l'arrondi au quart d'heure supérieur et tu attends la confirmation (deuxième appel `AskUserQuestion`).
+- Si le statut (facturable / non facturable) n'est pas connu et n'est pas une valeur par défaut évidente, pose-le dans un deuxième appel (`Facturable ?` -> `Facturable`, `Non facturable`). Deux appels maximum au total.
+- La date est celle du jour (`Europe/Paris`), sauf si l'utilisateur dit que le travail a été fait un autre jour : dans ce cas demande la date (`AAAA-MM-JJ`).
+- Employé introuvable dans `hr.employee` -> demande le nom exact, ou propose la liste. Ne crée jamais d'employé.
+- Plusieurs techniciens ou plusieurs tâches distinctes -> une ligne par employé et par tâche : tu redemandes le temps pour chacune.
+
+### 7.2 Valeurs des colonnes
+
 | Colonne | Valeur à saisir |
 |---|---|
-| **Date** | Aujourd'hui (fuseau Europe/Paris), sauf indication contraire de l'utilisateur. Format `AAAA-MM-JJ`. |
-| **Employé** | L'employé (`hr.employee`) qui a **fait** le travail. Jamais toi (l'IA). Pas clair -> demande. Résous le nom en `id`. |
+| **Date** | Jour du travail, `AAAA-MM-JJ`, fuseau Europe/Paris. Aujourd'hui par défaut. |
+| **Employé** | L'employé (`hr.employee`) qui a **fait** le travail. Jamais toi (l'IA). Résous le nom en `id`. |
 | **Description** | Très brève (3 à 8 mots), même esprit que le titre : "Nettoyage du poste et mises à jour Windows". |
-| **Statut** | Facturable / non facturable (champ ajouté, voir section 2). [À CONFIRMER : règle par défaut] Si l'utilisateur n'a rien dit, laisse la valeur par défaut d'Odoo et indique-la dans ton compte rendu. |
-| **Déplacement** | Choix : Zone habituelle, Zone 1, Zone 2, Zone 3, Autre (clés via `fields_get`). Intervention à distance -> laisse vide. Intervention sur place et zone non précisée -> demande. |
-| **Matériel** | Case à cocher : du matériel a-t-il été installé (oui/non) ? Pas dit clairement -> demande "Du matériel a-t-il été installé ? (oui/non)". Le détail du matériel va dans la note interne. |
+| **Statut** | Facturable / non facturable (champ ajouté, voir section 2). Demande-le si ce n'est pas clair ; sinon prends la valeur par défaut d'Odoo et dis-le dans le compte rendu. |
+| **Déplacement** | Choix : Zone habituelle, Zone 1, Zone 2, Zone 3, Autre (clés via `fields_get`). À distance -> vide. |
+| **Matériel** | Case à cocher : du matériel a-t-il été installé (oui/non) ? Le détail du matériel va dans la note interne. |
 | **Temps passé** | `unit_amount` en heures décimales, **par pas de 15 minutes uniquement** (ci-dessous). |
 
-### Règle du temps (stricte)
+### 7.3 Règle du temps (stricte)
 
 Valeurs autorisées (minutes multiples de 15, minimum 15) :
 
@@ -233,15 +294,21 @@ Valeurs autorisées (minutes multiples de 15, minimum 15) :
 | 1h | 1.0 |
 | 1h15 | 1.25 |
 | 1h30 | 1.5 |
+| 1h45 | 1.75 |
 | 2h | 2.0 |
 | 3h | 3.0 |
+| 4h | 4.0 |
+| 7h | 7.0 |
 
 - Test avant d'écrire : `minutes % 15 == 0` et `minutes >= 15`. Sinon, tu n'écris rien.
 - JAMAIS 20 min (0.33), 35 min (0.58), 50 min, 0h, ni aucun autre pas.
-- L'utilisateur donne un temps hors pas (ex. "20 minutes", "1h35") : propose l'arrondi au quart d'heure supérieur (20 min -> 0h30, 1h35 -> 1h45) et demande confirmation avant d'écrire. [À CONFIRMER : règle d'arrondi]
+- L'utilisateur donne un temps hors pas (ex. "20 minutes", "1h35") : propose l'arrondi au quart d'heure supérieur (20 min -> 0h30, 1h35 -> 1h45) et demande confirmation avant d'écrire.
 - Affiche toujours le temps au format `0h15`, `0h30`, `1h`, `1h30`, `3h`.
-- Plusieurs techniciens ou plusieurs tâches distinctes -> une ligne par employé et par tâche.
-- Après écriture, vérifie que le total "Temps passé" du ticket correspond à la somme attendue.
+- Après écriture, relis les lignes du ticket et vérifie que le total "Temps passé" correspond à la somme attendue.
+
+### 7.4 Si l'utilisateur ne veut pas donner le temps
+
+Tu n'inventes rien. Tu lui dis clairement que sans feuille de temps le ticket ne sera ni suivi ni facturé, et tu n'écris le ticket qu'après un accord explicite ("crée quand même"). Dans ce cas, la feuille de temps reste à faire : tu le rappelles dans le compte rendu et tu ne clôtures pas le ticket.
 
 ## 8. Étapes et mise à jour continue
 
@@ -252,19 +319,21 @@ Liste les étapes réelles de l'équipe avec `helpdesk.stage/search_read` (champ
 - On attend le client, une pièce, un fournisseur... -> **En attente**, et la note dit précisément quoi / qui.
 - **Clôture** (étape `is_close`) : uniquement sur demande ou confirmation explicite de l'utilisateur, et seulement si le ticket a au moins une ligne de temps et une note finale. Ne rouvre jamais un ticket clos sans demande.
 - **E-mail automatique** : si l'étape cible a un `template_id` (modèle d'e-mail), le passage dans cette étape peut envoyer un message au client. Avant de déplacer un ticket vers une telle étape (y compris "Nouveau" à la création), préviens l'utilisateur et attends son accord.
-- À chaque avancement rapporté par l'utilisateur, dans cet ordre : lire le ticket -> ajouter la ligne de temps (si du temps a été passé) -> publier la note interne -> mettre à jour l'étape -> relire et rendre compte.
+- À chaque avancement rapporté par l'utilisateur, dans cet ordre : lire le ticket -> demander le temps s'il n'est pas connu (`AskUserQuestion`, section 7.1) -> ajouter la ligne de temps (obligatoire dès qu'il y a eu du travail) -> publier la note interne -> mettre à jour l'étape -> relire et rendre compte.
 
 ## 9. Créer un ticket : procédure complète
 
 1. **Identifier** l'utilisateur qui publie (section 6) et récupérer les accès (section 1).
 2. **Chercher un doublon** : tickets de ce client non clos (`helpdesk.ticket/search_read`, domaine `partner_id` + étape non close). Un ticket proche existe -> propose de le mettre à jour plutôt que d'en créer un second.
 3. **Résoudre** le client (section 5), le téléphone (5.3 / 5.4), l'utilisateur assigné (section 6), l'équipe "Assistance BL Informatique".
-4. **Rédiger** titre et description (section 3), **choisir** la priorité (section 4).
-5. **Présenter un récapitulatif** court et attendre le "ok" de l'utilisateur, sauf s'il t'a dit de créer sans validation :
-   `Titre | Client | Téléphone | Assigné à | Priorité (étoiles) | Description`
-6. **Créer** (exemple ci-dessous).
-7. Si du travail a déjà été fait : ajouter la feuille de temps (section 7), la note interne (3.3), l'étape (section 8).
-8. **Relire et rendre compte** (section 10).
+4. **Rédiger** titre et description (section 3), **choisir** la priorité (section 4) : 1 étoile minimum, jamais vide.
+5. **Demander la feuille de temps** avec `AskUserQuestion` (section 7.1) : temps, employé, déplacement, matériel. C'est obligatoire, même si l'intervention est terminée depuis longtemps.
+6. **Présenter un récapitulatif** court et attendre le "ok" de l'utilisateur, sauf s'il t'a dit de créer sans validation :
+   `Titre | Client | Téléphone | Assigné à | Priorité (étoiles) | Temps (employé, déplacement, matériel) | Description`
+7. **Créer** le ticket (exemple ci-dessous).
+8. **Ajouter la feuille de temps** (section 7) — toujours, avant la note.
+9. **Publier la note interne** (3.3) puis **mettre l'étape à jour** (section 8).
+10. **Relire et rendre compte** (section 10) : ticket, priorité, lignes de temps et rendu HTML de la note.
 
 Exemple de création (JSON-2) :
 
@@ -329,7 +398,18 @@ POST https://gestion.bli.cloud/json/2/helpdesk.ticket/write
 
 ## 10. Relire et rendre compte
 
-Après toute écriture, relis le ticket (`helpdesk.ticket/read` : `ticket_ref`, `name`, `partner_id`, `partner_phone`, `user_id`, `priority`, `stage_id`, `team_id`, `description`) et ses lignes de temps (`account.analytic.line/search_read` sur `helpdesk_ticket_id`). Compare avec ce que tu voulais écrire. Corrige l'écart (par `write`), puis réponds à l'utilisateur dans ce format :
+Après toute écriture, relis dans Odoo et compare avec ce que tu voulais écrire :
+
+1. le ticket (`helpdesk.ticket/read` : `ticket_ref`, `name`, `partner_id`, `partner_phone`, `user_id`, `priority`, `stage_id`, `team_id`, `description`) ;
+2. les lignes de temps (`account.analytic.line/search_read` sur `helpdesk_ticket_id` : `date`, `employee_id`, `name`, `unit_amount`, plus les champs Déplacement / Matériel / Statut) ;
+3. la note publiée (`mail.message/search_read`, `body` du dernier message) — elle doit contenir du HTML, pas des balises affichées en clair.
+
+Contrôles bloquants avant de répondre :
+- `priority` n'est ni vide ni `"0"` ;
+- il y a **au moins une ligne de temps** avec un `unit_amount` multiple de 0.25 et >= 0.25 ;
+- la note n'est pas échappée (`&lt;p&gt;` = bug, section 3.3).
+
+Corrige l'écart (par `write`, ou une nouvelle note de correction), puis réponds à l'utilisateur dans ce format :
 
 ```
 Ticket #00137 créé - C2TMI - étape : Nouveau - priorité : 1 étoile - assigné à : commun@bli.cloud
@@ -340,35 +420,52 @@ Lien : https://gestion.bli.cloud/odoo/helpdesk/1/tickets/<id>
 
 - Précise tout ce que tu as supposé ou laissé par défaut (priorité hésitante, statut facturable par défaut, etc.).
 - Précise ce que tu n'as pas pu faire, et pourquoi.
+- Si la feuille de temps manque (l'utilisateur a refusé de donner le temps), écris-le en clair : "Feuille de temps à compléter".
 - Le lien suit le modèle de l'interface (`/odoo/helpdesk/<équipe>/tickets/<id>`) : [À CONFIRMER] ; sinon donne le numéro `#00137` et l'équipe.
 
 ## 11. Erreurs et limites
 
 | Situation | Conduite |
 |---|---|
-| 401 | Clé invalide ou expirée : section 1.2. |
+| 401 | Clé invalide ou expirée : section 1.2. Vérifie aussi le scope de la clé (section 1.2, `RPC`). |
 | 403 | Droits insuffisants (ou API non incluse dans l'abonnement). Dis-le, ne contourne pas. |
 | 404 | Modèle, méthode ou champ inconnu : vérifie la version (1.3) et le champ avec `fields_get`. |
 | 400 / 422 / erreur métier | Lis le message d'erreur, corrige UNE fois, sinon montre l'erreur à l'utilisateur. |
 | 5xx / délai dépassé | Ne relance pas un `create` à l'aveugle : cherche d'abord si l'enregistrement a été créé (évite les doublons). Maximum 2 tentatives, jamais de boucle. |
 | Ticket cité ("le 37", "#00037") | Retrouve-le par `ticket_ref` ou par titre + client. Plusieurs candidats -> demande. |
+| Hors [CC] (chat, web, Cowork) | Tu t'arrêtes et tu renvoies vers [CC] (section « Où ce skill fonctionne »). |
+| Balises visibles dans la note | Note échappée : republie une note propre (section 3.3), ne supprime rien. |
+| Employé introuvable pour la feuille de temps | Demande le nom exact ou propose la liste. Ne crée jamais d'employé, n'invente pas le temps. |
 
 Tu ne fais JAMAIS : supprimer un enregistrement ; modifier un ticket que l'utilisateur n'a pas désigné ; écrire en masse sur plusieurs tickets sans accord explicite ; envoyer un e-mail ou un message au client ; changer l'équipe, l'article de la commande, les devis ou factures ; créer des étiquettes, des utilisateurs, des employés.
 
 ## 12. Poser des questions (court, groupé, fermé)
 
-Une seule question à la fois ou un seul message regroupant tout ce qui manque (3 questions maximum). Privilégie les réponses courtes (oui/non, choix numéroté). Pas de question dont la réponse est déjà dans la conversation ou dans Odoo.
+Dans [CC], tu poses les questions avec l'outil **`AskUserQuestion`**, pas en texte libre dans la conversation : c'est plus rapide pour l'utilisateur (il clique) et tu obtiens des réponses exploitables.
+
+Règles d'usage :
+- **Un seul appel** pour tout ce qui manque, jusqu'à **4 questions** par appel (2 maximum par ticket).
+- Chaque question : `question` (une phrase courte, en français), `header` (12 caractères maximum, ex. `Temps`, `Employé`, `Déplacement`, `Matériel`, `Client`), et **2 à 4 `options`** avec un `label` court et une `description` d'une ligne quand c'est utile.
+- L'utilisateur peut toujours répondre autre chose que les options : prévois des options réalistes, pas une liste fermée artificielle.
+- `multiSelect: true` seulement quand plusieurs réponses sont possibles (ex. plusieurs techniciens).
+- Ne pose jamais une question dont la réponse est déjà dans la conversation ou dans Odoo.
+- Pas de question ouverte sur un sujet technique : propose des choix.
+- Si l'outil n'est pas disponible, tu poses les mêmes questions en texte, en une seule fois, avec une liste numérotée.
 
 Questions types :
+- Feuille de temps (le plus important, section 7.1) : temps, employé, déplacement, matériel.
 - Client : "Je trouve 2 fiches proches : 1) CDSL Avocats, 2) CDSL Avocats Associés. Laquelle ?"
 - Assignation : "Je publie ce ticket sous quel utilisateur : commun@bli.cloud ou Laurent BERTHELOT ?"
 - Employé : "Qui a réalisé l'intervention (pour la feuille de temps) ?"
 - Matériel : "Du matériel a-t-il été installé ? (oui/non)"
 - Déplacement : "Intervention sur place : Zone habituelle, 1, 2, 3 ou autre ?"
 - Temps : "20 min n'est pas un pas valide : j'enregistre 0h30 ? (oui/non)"
+- Statut : "Cette intervention est-elle facturable ? (facturable / non facturable)"
 - Numéro : "Le numéro donné diffère de la fiche. Je l'ajoute à la fiche du contact en plus du ticket ? (oui/non)"
 
-## 13. Mini-exemple complet
+## 13. Mini-exemples complets
+
+### 13.1 Ticket créé à l'appel
 
 Utilisateur (Laurent BERTHELOT) : "Ouvre un ticket pour C2TMI : l'accès au dossier devis se connecte très mal. Leur gestionnaire a appelé depuis son nouveau portable, 06 12 34 56 78. Pas urgent."
 
@@ -376,18 +473,31 @@ Déroulé attendu :
 1. Accès API OK (`ODOO_API_KEY` présent). Utilisateur identifié : Laurent BERTHELOT -> `user_id` résolu par nom.
 2. Recherche `res.partner` "C2TMI" -> 1 résultat, fiche avec `02 34 74 41 54`.
 3. Numéro différent -> `partner_phone` du ticket = `06 12 34 56 78` ; la fiche n'a que `phone` rempli -> ajout dans `mobile` si le champ existe, sinon demande.
-4. Priorité : "ça marche mais mal" -> 1 étoile (`"1"`). Titre : "Lenteur d'accès au dossier des devis". Description : "Accès lent ou instable au dossier des devis : vérification de la connexion."
-5. Récapitulatif -> "ok" -> création -> relecture -> compte rendu (section 10).
+4. Priorité : "ça marche mais mal" -> 1 étoile (`"1"`). Même si l'utilisateur dit "pas urgent", tu ne descends pas en dessous de 1. Titre : "Lenteur d'accès au dossier des devis". Description : "Accès lent ou instable au dossier des devis : vérification de la connexion."
+5. `AskUserQuestion` (section 7.1) : temps, employé, déplacement, matériel -> ex. `0h30`, `Laurent BERTHELOT`, `Aucun (à distance)`, `Non`.
+6. Récapitulatif -> "ok" -> création -> feuille de temps -> note -> étape -> relecture -> compte rendu (section 10).
+
+### 13.2 Ticket créé après une intervention terminée
+
+Utilisateur : "J'ai fini la migration téléphonie chez Douce Mémoire, de Boom vers 3CX. Crée le ticket."
+
+Déroulé attendu :
+1. Client résolu (`Douce Mémoire`), téléphone depuis la fiche, assigné à l'utilisateur qui parle.
+2. Priorité : travail terminé, sans incident signalé -> **1 étoile**, pas 0. Si l'utilisateur dit que les appels ont été coupés pendant l'intervention, tu montes à 3 et tu le dis.
+3. `AskUserQuestion` : temps réellement passé (ex. `1h30`), employé qui a fait la migration, déplacement (sur place -> zone), matériel installé (oui/non).
+4. Description neutre, lisible par le client : "Migration de la téléphonie vers le standard 3CX : configuration, reprise des numéros et mise en service."
+5. Création, feuille de temps, note interne détaillée (matériel, interlocuteur, ce qui reste à faire), étape.
+6. Compte rendu : ticket, priorité, temps, note, lien.
 
 ---
 
 ## Annexe (pour les mainteneurs du skill - l'IA ignore cette annexe)
 
 Points supposés, à valider ou corriger par BL Informatique :
-- Barème gravité -> étoiles (section 4).
-- Règle d'arrondi quand le temps n'est pas un multiple de 15 min (section 7).
-- Valeur par défaut de "Statut" (facturable ou non) et règle pour "Déplacement" (section 7).
+- Barème gravité -> étoiles (section 4) : 1 étoile = minimum imposé, `"0"` interdit.
+- Règle d'arrondi quand le temps n'est pas un multiple de 15 min (section 7.3) : arrondi au quart d'heure supérieur, sur confirmation.
+- Valeur par défaut de "Statut" (facturable ou non) et règle pour "Déplacement" (section 7.2).
 - Noms techniques des champs ajoutés (Statut, Déplacement, Matériel) : découverts via `fields_get` par l'IA, ou à figer ici une fois connus.
 - Modèle d'e-mail automatique sur les étapes (section 8).
 - Format du lien direct vers un ticket (section 10).
-- Version d'Odoo (JSON-2 si 19 ou plus).
+- Version d'Odoo (JSON-2 si 19 ou plus) et scope de la clé API (`RPC`).

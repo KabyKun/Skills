@@ -61,7 +61,7 @@ Ordre de recherche : **session → shell → fichier → question**. Tu t'arrêt
    ```bash
    set -a; . ./.env; set +a
    ```
-4. **Rien trouvé** : tu t'arrêtes, tu appliques la section 1.2 (créer la clé) et tu dis où la mettre selon l'agent :
+4. **Rien trouvé** : tu t'arrêtes, tu appliques la section 1.2 (créer la clé), puis la section 1.3 (la mettre en place : par l'utilisateur ou par toi), et tu dis où la mettre selon l'agent :
 
 | Agent | Où mettre `ODOO_API_KEY` et les autres variables |
 |---|---|
@@ -84,12 +84,59 @@ N'essaie rien d'autre (pas de navigateur, pas de contournement). Réponds à l'u
 3. Dans **Clés API**, clique sur **Ajouter une clé API**.
 4. Donne un nom clair (ex. `Assistant IA - tickets`), **choisis le scope `RPC`** (c'est l'API JSON-2 ; `MCP` ne fonctionne pas pour ce skill), et une durée d'un mois (Odoo refuse au-delà de 3 mois), valide avec ton mot de passe (et ton code 2FA si demandé).
 5. Copie la clé tout de suite : Odoo ne la réaffichera plus.
-6. Place-la là où le skill la lira (section 1.1) : variable d'environnement de ta session [CC], export dans le shell du PC (autres agents), ou fichier `.env` non versionné. Ne la colle ni dans un ticket, ni dans une note Odoo, ni dans un e-mail, ni dans un chat.
+6. Place-la là où le skill la lira, ou laisse-moi la mettre en place (section 1.3) : variable d'environnement de ta session [CC], export dans le shell du PC (autres agents), ou fichier `.env` non versionné. Ne la colle ni dans un ticket, ni dans une note Odoo, ni dans un e-mail, ni dans un chat.
 7. Indique-moi ton identifiant de connexion (`ODOO_LOGIN`) et, si on te le demande, le nom de la base (`ODOO_DB`).
 
 Précise à l'utilisateur : la clé a les droits de la personne qui l'a créée, et toutes mes actions apparaîtront sous son nom dans Odoo. Si une clé `MCP` a été créée par erreur, les appels `/json/2` répondent 401 : il faut en générer une en scope `RPC`.
 
-### 1.3 Choisir le protocole
+### 1.3 Mettre en place les identifiants (une fois la clé créée)
+
+Deux façons. Tu demandes toujours à l'utilisateur laquelle il préfère, tu ne choisis pas à sa place.
+
+**A. L'utilisateur les configure lui-même** (recommandé : la clé ne passe pas par la conversation).
+
+Selon sa surface (tableau de la section 1.1) :
+
+- **Claude Code** : réglages de Claude Code → section `env`, ajouter `ODOO_URL`, `ODOO_API_KEY`, `ODOO_LOGIN`, `ODOO_DB` ; ou `~/.claude/settings.json` → `"env": { ... }`.
+- **macOS / Linux (autres agents)** : dans `~/.zshrc` (ou `~/.bashrc`), puis un nouveau terminal :
+  ```bash
+  export ODOO_URL="https://gestion.bli.cloud"
+  export ODOO_API_KEY="..."
+  export ODOO_LOGIN="commun@bli.cloud"
+  # export ODOO_DB="..."   # seulement si plusieurs bases
+  ```
+- **Windows** : `setx ODOO_API_KEY "..."` (idem pour les autres variables), puis un nouveau terminal.
+- **Tous les agents** : un fichier `.env` à la racine du projet, présent dans le `.gitignore` :
+  ```
+  ODOO_URL=https://gestion.bli.cloud
+  ODOO_API_KEY=...
+  ODOO_LOGIN=commun@bli.cloud
+  ```
+
+**B. Claude le fait à partir de la conversation** (seulement si l'utilisateur le demande explicitement : « mets-les en place toi-même »).
+
+L'utilisateur donne les quatre valeurs dans la conversation ; tu les mets en place une seule fois, sans jamais les réafficher, de façon persistante pour les prochaines conversations :
+
+1. Crée `~/.config/bli/odoo.env` (hors dépôt git) : dossier `~/.config/bli` en `700`, fichier en `600`, avec les quatre lignes `NOM=valeur`.
+2. Ajoute **une seule fois** au profil du shell (`~/.zshrc`, sinon `~/.bashrc`) un bloc marqué, sans le dupliquer s'il existe déjà :
+   ```bash
+   # BLI odoo env
+   [ -f "$HOME/.config/bli/odoo.env" ] && { set -a; . "$HOME/.config/bli/odoo.env"; set +a; }
+   ```
+   Demande l'accord avant de toucher au profil et fais une sauvegarde (`cp ~/.zshrc ~/.zshrc.bak`).
+3. Si la session est [CC], ajoute aussi les variables dans `~/.claude/settings.json` → `"env"` : fusionne le JSON (ne réécris pas le fichier), sauvegarde `settings.json.bak`, et demande l'accord avant.
+4. Sous Windows : `setx` pour chaque variable, ou le `.env` ci-dessus pour les agents qui le lisent.
+5. Vérifie sans afficher : `echo ${ODOO_API_KEY:+ok}` → `ok`, puis un appel de test `res.users/search_read` (section 1.4). Si 401, la clé est mauvaise : reprends la section 1.2.
+6. Dis à l'utilisateur ce qui est en place, où, et que c'est persistant pour les prochaines conversations.
+
+Règles de sécurité pour le cas B :
+- Uniquement sur demande explicite, jamais de toi-même. Si une valeur manque, tu la demandes ; tu ne devines rien et tu ne reconstitues pas une clé tronquée.
+- Le fichier vit **hors du dépôt** (`~/.config/bli/odoo.env`), en `600`. Si tu utilises un `.env` de projet, vérifie qu'il est dans le `.gitignore` avant d'écrire.
+- N'affiche jamais la clé et ne la mets ni dans un commit, ni dans une note Odoo, ni dans un ticket, ni dans un e-mail.
+- La clé reste dans l'historique de la conversation : c'est pour cela qu'on utilise une clé courte (scope `RPC`, 1 mois). Si la conversation est partagée ou exportée, propose de la révoquer et d'en générer une nouvelle (section 1.2).
+- Évite les commandes qui affichent la clé à l'écran : préfère le fichier, ou demande à l'utilisateur de la saisir lui-même dans la fenêtre prévue.
+
+### 1.4 Choisir le protocole
 
 - **Odoo 19 et plus : JSON-2 (à privilégier).** `POST {ODOO_URL}/json/2/<modele>/<methode>`.
 - **Odoo 18 et moins : XML-RPC** (repli). L'ancienne API RPC est dépréciée depuis Odoo 19 et sera retirée : ne l'utilise que si JSON-2 répond 404.
@@ -450,7 +497,7 @@ Lien : https://gestion.bli.cloud/odoo/helpdesk/1/tickets/<id>
 |---|---|
 | 401 | Clé invalide ou expirée : section 1.2. Vérifie aussi le scope de la clé (section 1.2, `RPC`). |
 | 403 | Droits insuffisants (ou API non incluse dans l'abonnement). Dis-le, ne contourne pas. |
-| 404 | Modèle, méthode ou champ inconnu : vérifie la version (1.3) et le champ avec `fields_get`. |
+| 404 | Modèle, méthode ou champ inconnu : vérifie la version (1.4) et le champ avec `fields_get`. |
 | 400 / 422 / erreur métier | Lis le message d'erreur, corrige UNE fois, sinon montre l'erreur à l'utilisateur. |
 | 5xx / délai dépassé | Ne relance pas un `create` à l'aveugle : cherche d'abord si l'enregistrement a été créé (évite les doublons). Maximum 2 tentatives, jamais de boucle. |
 | Ticket cité ("le 37", "#00037") | Retrouve-le par `ticket_ref` ou par titre + client. Plusieurs candidats -> demande. |

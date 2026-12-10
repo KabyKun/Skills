@@ -5,13 +5,13 @@
   },
   "metadata": {
     "description": "Skills internes BL Informatique (Odoo, 3CX, XMPP, reseau...)",
-    "version": "0.3.0"
+    "version": "0.4.0"
   },
   "plugins": [
     {
       "name": "skills",
       "description": "Tous les skills internes BL Informatique",
-      "version": "0.3.0",
+      "version": "0.4.0",
       "source": "./",
       "strict": true
     }

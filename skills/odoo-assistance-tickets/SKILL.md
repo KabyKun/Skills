@@ -1,6 +1,6 @@
 ---
 name: odoo-assistance-tickets
-description: Règles strictes pour créer, mettre à jour et suivre les tickets du menu Assistance (Helpdesk) d'Odoo chez BL Informatique (https://gestion.bli.cloud) via l'API Odoo - client, téléphone, assignation, priorité en étoiles (toujours renseignée), description, feuille de temps obligatoire, note interne, étapes. Ne fonctionne que dans [CC] (terminal ou onglet Code). À utiliser dès que l'utilisateur parle de ticket, d'assistance, d'intervention, de dépannage, de temps passé, de note pour les collègues ou d'un client à retrouver dans Odoo, même s'il ne dit ni "Odoo" ni "API" (ex. "ouvre un ticket pour...", "note ce qu'on a fait chez...", "ajoute 1h30 au ticket 37", "où en est le ticket de C2TMI ?").
+description: Règles strictes pour créer, mettre à jour et suivre les tickets du menu Assistance (Helpdesk) d'Odoo chez BL Informatique (https://gestion.bli.cloud) via l'API Odoo - client, téléphone, assignation, priorité en étoiles (toujours renseignée), description, feuille de temps obligatoire, note interne, étapes. Fonctionne dans un agent de code avec shell (Claude Code, Codex, OMP...) ; identifiants Odoo via variables d'environnement de la session, du shell, ou fichier .env. À utiliser dès que l'utilisateur parle de ticket, d'assistance, d'intervention, de dépannage, de temps passé, de note pour les collègues ou d'un client à retrouver dans Odoo, même s'il ne dit ni "Odoo" ni "API" (ex. "ouvre un ticket pour...", "note ce qu'on a fait chez...", "ajoute 1h30 au ticket 37", "où en est le ticket de C2TMI ?").
 ---
 
 # Odoo - Tickets d'assistance (BL Informatique)
@@ -11,22 +11,23 @@ Dans ce skill, "ticket" = un enregistrement du menu **Assistance** d'Odoo (modè
 
 ## Où ce skill fonctionne (à vérifier avant tout)
 
-Ce skill n'est utilisable que dans **[CC]** :
-- le **terminal** (`claude`, y compris `claude -p`) ;
-- l'**onglet Code** de l'application Claude Desktop (qui fait tourner [CC]).
+Ce skill a besoin de deux choses : **un shell** (outil `Bash`) et **l'accès aux identifiants Odoo** (variables d'environnement ou fichier). Il fonctionne donc dans :
 
-Il **ne fonctionne pas** dans le chat normal de Claude Desktop, sur le web, dans Cowork, sur mobile, ni dans aucun autre agent : ces surfaces n'ont ni shell, ni variables d'environnement fiables, ni accès réseau direct à Odoo. Le skill y est visible et se déclenche, mais les appels échouent : n'essaie pas de contourner.
+- **[CC]** : le terminal (`claude`, y compris `claude -p`) et l'onglet **Code** de l'application Claude Desktop ;
+- **les autres agents de code** qui tournent sur le PC : Codex CLI, OMP (Oh My Pi), Cursor, Gemini CLI, Copilot CLI, etc. La différence avec [CC] : ces agents ne reprennent pas les variables d'environnement de [CC], donc les identifiants doivent venir du **shell de la machine** ou d'un **fichier `.env`** (section 1.1).
 
-Si tu constates que tu n'es pas dans [CC] (pas d'outil Bash, pas d'accès à `ODOO_API_KEY`, conversation de chat), tu t'arrêtes immédiatement et tu réponds, sans tenter d'appel :
+Il **ne fonctionne pas** dans le chat normal de Claude Desktop, sur le web, dans Cowork, sur mobile : ces surfaces n'ont ni shell, ni variables d'environnement, ni accès réseau direct à Odoo. Le skill y est visible et se déclenche, mais les appels échouent : n'essaie pas de contourner.
 
-> Ce skill ne fonctionne que dans [CC]. Dans l'application Desktop, ouvre l'onglet **Code** (ou lance `claude` dans un terminal), puis redemande-moi.
+Si tu constates que tu n'as pas de shell (pas d'outil `Bash`) ou aucun identifiant Odoo accessible, tu t'arrêtes immédiatement et tu réponds, sans tenter d'appel :
 
-Comment reconnaître [CC] : tu disposes des outils de fichiers et de shell (`Bash`), et tu peux lire les variables d'environnement de la session. Si ce n'est pas le cas, tu n'es pas dans [CC].
+> Ce skill a besoin d'un shell et des identifiants Odoo. Dans l'application Desktop, ouvre l'onglet **Code** (ou lance `claude` dans un terminal), puis redemande-moi.
+
+Comment vérifier avant de commencer : tu disposes de l'outil `Bash`, et `echo ${ODOO_API_KEY:+ok}` renvoie `ok` (ou un fichier `.env` contient la clé, section 1.1). Si ce n'est pas le cas, tu n'es pas dans un environnement utilisable : tu t'arrêtes et tu expliques où mettre la clé.
 
 ## 0. Règles d'or (à relire avant chaque action)
 
-1. **Environnement** : [CC] uniquement (voir ci-dessus). Hors [CC], tu t'arrêtes et tu expliques.
-2. Tu passes uniquement par l'API Odoo (section 1). Pas de clé API disponible : tu t'arrêtes et tu guides l'utilisateur pour en créer une.
+1. **Environnement** : un shell + les identifiants Odoo (section 1.1). [CC] les fournit par sa session ; les autres agents de code par le shell du PC ou un `.env`. Chat, web, Cowork, mobile : tu t'arrêtes et tu expliques.
+2. Tu passes uniquement par l'API Odoo (section 1). Aucune clé trouvée dans les trois sources : tu t'arrêtes et tu guides l'utilisateur pour en créer une (section 1.2).
 3. Tu lis avant d'écrire. Client, utilisateur, employé, étape, équipe : tu les récupères dans Odoo et tu utilises leur `id`. Tu ne retapes jamais un nom "de mémoire".
 4. Zéro invention : client, employé, temps, matériel, déplacement, facturation. Information obligatoire manquante ou ambiguë = tu demandes, en une seule fois et courtement (section 12), avec l'outil `AskUserQuestion`.
 5. Deux publics, deux textes. La **description** du ticket est lue par le client (reprise sur le devis). La **note interne** est lue par les collègues. Ne les mélange jamais.
@@ -43,16 +44,36 @@ Comment reconnaître [CC] : tu disposes des outils de fichiers et de shell (`Bas
 
 ### 1.1 Chercher les identifiants (dans cet ordre)
 
-Variables d'environnement, secrets ou configuration fournis à ta session :
+Les mêmes variables, quel que soit l'agent qui exécute le skill :
 
 | Nom | Contenu |
 |---|---|
 | `ODOO_URL` | `https://gestion.bli.cloud` |
-| `ODOO_API_KEY` | clé API de l'utilisateur |
+| `ODOO_API_KEY` | clé API de l'utilisateur (scope `RPC`) |
 | `ODOO_LOGIN` | identifiant de connexion de l'utilisateur (ex. `commun@bli.cloud`) |
 | `ODOO_DB` | nom de la base (seulement si le serveur en héberge plusieurs) |
 
-Ne demande JAMAIS le mot de passe de l'utilisateur et n'essaie pas de t'authentifier avec un mot de passe : l'authentification à deux facteurs est active sur les comptes, seule une clé API fonctionne.
+Ordre de recherche : **session → shell → fichier → question**. Tu t'arrêtes au premier endroit où la clé se trouve, et tu ne l'affiches jamais.
+
+1. **Environnement de la session [CC]** (le cas normal) : variables fournies par le lanceur ou les réglages de Claude Code, déjà visibles dans l'outil `Bash`. Vérifie sans afficher la valeur : `echo ${ODOO_API_KEY:+ok}` doit renvoyer `ok`.
+2. **Environnement du shell de la machine** (autres agents : Codex, OMP, Cursor, Gemini CLI...) : ces agents ne reprennent pas les variables de [CC], donc elles doivent être exportées dans le profil du shell. Même vérification (`echo ${ODOO_API_KEY:+ok}` ; PowerShell : `if ($env:ODOO_API_KEY) { "ok" }`).
+3. **Fichier `.env`** (si aucune variable n'est définie) : cherche, dans cet ordre, `.env`, `.env.local`, `odoo.env` à la racine du projet, puis `~/.config/bli/odoo.env`. Format `NOM=valeur`, une variable par ligne. Charge-le dans le shell courant sans l'afficher :
+   ```bash
+   set -a; . ./.env; set +a
+   ```
+4. **Rien trouvé** : tu t'arrêtes, tu appliques la section 1.2 (créer la clé) et tu dis où la mettre selon l'agent :
+
+| Agent | Où mettre `ODOO_API_KEY` et les autres variables |
+|---|---|
+| Claude Code | réglages `env` de Claude Code (ou `~/.claude/settings.json` → `"env"`), ou `.env` du projet |
+| Shell macOS / Linux | `~/.zshrc` ou `~/.bashrc` : `export ODOO_API_KEY=...`, puis un nouveau terminal |
+| Windows | `setx ODOO_API_KEY "..."` puis un nouveau terminal, ou variables d'environnement utilisateur |
+| Tous | un fichier `.env` non versionné à la racine du projet (présent dans le `.gitignore`) |
+
+Sécurité :
+- Ne demande JAMAIS le mot de passe de l'utilisateur et ne t'authentifie pas avec un mot de passe : l'authentification à deux facteurs est active sur les comptes, seule une clé API fonctionne.
+- N'écris jamais la clé dans un ticket, une note Odoo, un e-mail, un chat ou un commit, et ne l'affiche pas : `echo $ODOO_API_KEY` est interdit, utilise `${ODOO_API_KEY:+ok}`.
+- `.env` doit être dans le `.gitignore` ; si ce n'est pas le cas, signale-le avant de continuer.
 
 ### 1.2 Si aucune clé API n'est disponible : stop + marche à suivre
 
@@ -63,7 +84,7 @@ N'essaie rien d'autre (pas de navigateur, pas de contournement). Réponds à l'u
 3. Dans **Clés API**, clique sur **Ajouter une clé API**.
 4. Donne un nom clair (ex. `Assistant IA - tickets`), **choisis le scope `RPC`** (c'est l'API JSON-2 ; `MCP` ne fonctionne pas pour ce skill), et une durée d'un mois (Odoo refuse au-delà de 3 mois), valide avec ton mot de passe (et ton code 2FA si demandé).
 5. Copie la clé tout de suite : Odoo ne la réaffichera plus.
-6. Place-la dans le coffre / la variable `ODOO_API_KEY` prévue pour moi. Ne la colle ni dans un ticket, ni dans une note Odoo, ni dans un e-mail, ni dans un chat.
+6. Place-la là où le skill la lira (section 1.1) : variable d'environnement de ta session [CC], export dans le shell du PC (autres agents), ou fichier `.env` non versionné. Ne la colle ni dans un ticket, ni dans une note Odoo, ni dans un e-mail, ni dans un chat.
 7. Indique-moi ton identifiant de connexion (`ODOO_LOGIN`) et, si on te le demande, le nom de la base (`ODOO_DB`).
 
 Précise à l'utilisateur : la clé a les droits de la personne qui l'a créée, et toutes mes actions apparaîtront sous son nom dans Odoo. Si une clé `MCP` a été créée par erreur, les appels `/json/2` répondent 401 : il faut en générer une en scope `RPC`.

@@ -54,6 +54,7 @@ Règles :
 11. Aucun secret dans Odoo : ni mot de passe, ni clé API, ni code 2FA, ni IBAN, dans aucun champ.
 12. Après chaque écriture, tu relis dans Odoo et tu rends compte (section 10). Tu ne dis jamais "c'est fait" sans avoir relu.
 13. Le ticket doit refléter la réalité à tout moment : à chaque avancement, tu mets à jour temps + note + étape (section 8).
+14. **Le titre se choisit avec l'humain** : tu proposes 2 à 4 titres avec `AskUserQuestion` (section 3.1), il choisit ou écrit le sien. Tu ne crées jamais un ticket avec un titre que tu as décidé seul.
 
 ## 1. Accès API
 
@@ -220,7 +221,14 @@ Style commun : français correct et accentué, phrases courtes, aucun jargon, au
 ### 3.1 Titre (`name`)
 
 3 à 8 mots : l'objet du problème ou de la demande. Sans nom de client (déjà dans le champ Client), sans numéro de ticket (Odoo l'ajoute), sans majuscules criardes.
+
 Bon : "Lenteur d'accès au dossier des devis", "Nettoyage du poste", "Problème d'allumage de l'ordinateur". Mauvais : "URGENT C2TMI !!!", "Pb VPN SMB share".
+
+**Le titre se choisit avec l'humain.** Tu ne le décides pas seul :
+- Tu prépares **2 à 4 propositions** de titres, différentes dans l'angle (le problème constaté, l'action faite, le matériel concerné), et tu les poses avec `AskUserQuestion` (section 12).
+- L'utilisateur choisit une proposition, ou écrit le sien ; c'est **son** titre qui part dans Odoo, mot pour mot.
+- Exception : s'il t'a déjà donné le titre exact ("crée le ticket « Migration téléphonie 3CX »"), tu le reprends tel quel, sans proposer.
+- Si aucune proposition ne lui plaît et qu'il ne donne pas de titre, tu redemandes : tu ne crées pas le ticket avec un titre inventé.
 
 ### 3.2 Description (`description`) - texte repris sur le devis du client
 
@@ -409,7 +417,7 @@ Liste les étapes réelles de l'équipe avec `helpdesk.stage/search_read` (champ
 1. **Identifier** l'utilisateur qui publie (section 6) et récupérer les accès (section 1).
 2. **Chercher un doublon** : tickets de ce client non clos (`helpdesk.ticket/search_read`, domaine `partner_id` + étape non close). Un ticket proche existe -> propose de le mettre à jour plutôt que d'en créer un second.
 3. **Résoudre** le client (section 5), le téléphone (5.3 / 5.4), l'utilisateur assigné (section 6), l'équipe "Assistance BL Informatique".
-4. **Rédiger** titre et description (section 3), **choisir** la priorité (section 4) : 1 étoile minimum, jamais vide.
+4. **Faire choisir le titre** (section 3.1) : tu prépares 2 à 4 propositions et tu les poses avec `AskUserQuestion` (section 12) ; l'utilisateur choisit ou écrit le sien. Puis tu **rédiges la description** (section 3) et tu **choisis la priorité** (section 4) : 1 étoile minimum, jamais vide.
 5. **Demander la feuille de temps** avec `AskUserQuestion` (section 7.1) : temps, employé, déplacement, matériel. C'est obligatoire, même si l'intervention est terminée depuis longtemps.
 6. **Présenter un récapitulatif** court et attendre le "ok" de l'utilisateur, sauf s'il t'a dit de créer sans validation :
    `Titre | Client | Téléphone | Assigné à | Priorité (étoiles) | Temps (employé, déplacement, matériel) | Description`
@@ -536,6 +544,7 @@ Règles d'usage :
 - Si l'outil n'est pas disponible, tu poses les mêmes questions en texte, en une seule fois, avec une liste numérotée.
 
 Questions types :
+- Titre (section 3.1) : "Quel titre pour le ticket ? 1) Lenteur d'accès au dossier des devis, 2) Accès aux devis lent à vérifier, 3) Vérification de l'accès au dossier des devis" (options = tes propositions, l'utilisateur peut écrire le sien).
 - Feuille de temps (le plus important, section 7.1) : temps, employé, déplacement, matériel.
 - Client : "Je trouve 2 fiches proches : 1) CDSL Avocats, 2) CDSL Avocats Associés. Laquelle ?"
 - Assignation : "Je publie ce ticket sous quel utilisateur : commun@bli.cloud ou Laurent BERTHELOT ?"
@@ -556,7 +565,7 @@ Déroulé attendu :
 1. Accès API OK (`ODOO_API_KEY` présent). Utilisateur identifié : Laurent BERTHELOT -> `user_id` résolu par nom.
 2. Recherche `res.partner` "C2TMI" -> 1 résultat, fiche avec `02 34 74 41 54`.
 3. Numéro différent -> `partner_phone` du ticket = `06 12 34 56 78` ; la fiche n'a que `phone` rempli -> ajout dans `mobile` si le champ existe, sinon demande.
-4. Priorité : "ça marche mais mal" -> 1 étoile (`"1"`). Même si l'utilisateur dit "pas urgent", tu ne descends pas en dessous de 1. Titre : "Lenteur d'accès au dossier des devis". Description : "Accès lent ou instable au dossier des devis : vérification de la connexion."
+4. Priorité : "ça marche mais mal" -> 1 étoile (`"1"`). Même si l'utilisateur dit "pas urgent", tu ne descends pas en dessous de 1. **Titre** : tu proposes 3 variantes ("Lenteur d'accès au dossier des devis", "Accès aux devis lent à vérifier", "Vérification de l'accès au dossier des devis") et il choisit. Description : "Accès lent ou instable au dossier des devis : vérification de la connexion."
 5. `AskUserQuestion` (section 7.1) : temps, employé, déplacement, matériel -> ex. `0h30`, `Laurent BERTHELOT`, `Aucun (à distance)`, `Non`.
 6. Récapitulatif -> "ok" -> création -> feuille de temps -> note -> étape -> relecture -> compte rendu (section 10).
 
@@ -568,6 +577,7 @@ Déroulé attendu :
 1. Client résolu (`Douce Mémoire`), téléphone depuis la fiche, assigné à l'utilisateur qui parle.
 2. Priorité : travail terminé, sans incident signalé -> **1 étoile**, pas 0. Si l'utilisateur dit que les appels ont été coupés pendant l'intervention, tu montes à 3 et tu le dis.
 3. `AskUserQuestion` : temps réellement passé (ex. `1h30`), employé qui a fait la migration, déplacement (sur place -> zone), matériel installé (oui/non).
+   Puis le titre : 3 propositions ("Migration de la téléphonie vers 3CX", "Migration Boom vers 3CX", "Mise en service du standard 3CX"), il choisit.
 4. Description neutre, lisible par le client : "Migration de la téléphonie vers le standard 3CX : configuration, reprise des numéros et mise en service."
 5. Création, feuille de temps, note interne détaillée (matériel, interlocuteur, ce qui reste à faire), étape.
 6. Compte rendu : ticket, priorité, temps, note, lien.

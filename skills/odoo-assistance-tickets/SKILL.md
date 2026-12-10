@@ -1,6 +1,6 @@
 ---
 name: odoo-assistance-tickets
-description: Règles strictes pour créer, mettre à jour et suivre les tickets du menu Assistance (Helpdesk) d'Odoo chez BL Informatique (https://gestion.bli.cloud) via l'API Odoo - client, téléphone, assignation, priorité en étoiles (toujours renseignée), description, feuille de temps obligatoire, note interne, étapes. Fonctionne dans un agent de code avec shell (Claude Code, Codex, OMP...) ; identifiants Odoo via variables d'environnement de la session, du shell, ou fichier .env. À utiliser dès que l'utilisateur parle de ticket, d'assistance, d'intervention, de dépannage, de temps passé, de note pour les collègues ou d'un client à retrouver dans Odoo, même s'il ne dit ni "Odoo" ni "API" (ex. "ouvre un ticket pour...", "note ce qu'on a fait chez...", "ajoute 1h30 au ticket 37", "où en est le ticket de C2TMI ?").
+description: Règles strictes pour créer, mettre à jour et suivre les tickets du menu Assistance (Helpdesk) d'Odoo chez BL Informatique (https://gestion.bli.cloud) via l'API Odoo - client, téléphone, assignation, priorité en étoiles (toujours renseignée), description, feuille de temps obligatoire, note interne, étapes. Fonctionne dans un agent de code avec shell (Claude Code, Codex, OMP...) ; identifiants Odoo via variables d'environnement de la session, du shell, ou fichier .env. À utiliser dès que l'utilisateur parle de ticket, d'assistance, d'intervention, de dépannage, de temps passé, de note pour les collègues ou d'un client à retrouver dans Odoo, même s'il ne dit ni "Odoo" ni "API" (ex. "ouvre un ticket pour...", "note ce qu'on a fait chez...", "ajoute 1h30 au ticket 37", "où en est le ticket de C2TMI ?"). Enchaîne avec le skill voisin `odoo-facturation` quand la demande touche une facture, un bon de commande, un matériel à commander ou la facturation de fin de mois.
 ---
 
 # Odoo - Tickets d'assistance (BL Informatique)
@@ -23,6 +23,21 @@ Si tu constates que tu n'as pas de shell (pas d'outil `Bash`) ou aucun identifia
 > Ce skill a besoin d'un shell et des identifiants Odoo. Dans l'application Desktop, ouvre l'onglet **Code** (ou lance `claude` dans un terminal), puis redemande-moi.
 
 Comment vérifier avant de commencer : tu disposes de l'outil `Bash`, et `echo ${ODOO_API_KEY:+ok}` renvoie `ok` (ou un fichier `.env` contient la clé, section 1.1). Si ce n'est pas le cas, tu n'es pas dans un environnement utilisable : tu t'arrêtes et tu expliques où mettre la clé.
+
+## Passerelles vers les skills voisins
+
+Ce skill fait partie du plugin `skills` (dépôt Skills) avec `odoo-facturation`. Tu déclenches le skill voisin **toi-même**, sans attendre que l'utilisateur le nomme ou le charge, dès qu'une demande sort de ton périmètre :
+
+| Demande de l'utilisateur | Skill à utiliser |
+|---|---|
+| ticket, heure, note interne, étape, client d'un ticket | **ce skill** |
+| facture, fin de mois, ce qu'on facture ou pas, heures facturables, bon de commande, matériel facturé | `odoo-facturation` |
+| les deux dans une même conversation (ex. « note l'intervention, puis prépare la facture de décembre ») | tu fais chaque action avec son skill, dans l'ordre, et tu rends compte séparément |
+
+Règles :
+- Tu ne mélanges jamais les deux périmètres : une action Odoo appartient à un seul skill.
+- Si le skill voisin n'est pas installé (installation d'un seul skill avec `npx skills add <repo> --skill odoo-assistance-tickets`), tu ne l'improvises pas : tu dis à l'utilisateur d'installer le plugin complet (ou l'autre skill), puis tu reprends la demande avec lui.
+- Une grosse demande qui contient plusieurs actions : tu les cites, tu dis quel skill fait quoi, et tu enchaînes sans redemander.
 
 ## 0. Règles d'or (à relire avant chaque action)
 

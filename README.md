@@ -48,6 +48,11 @@ socle `template/references/odoo-base.md`. Le socle est copie dans chaque skill p
 skill installe seul (`npx skills add <repo> --skill facturation`) reste complet. Le gabarit
 s'appelle `.template` pour ne pas etre decouvert comme un skill par `npx skills`.
 
+Passerelles : chaque skill cite les skills voisins et les declenche lui-meme quand la demande
+sort de son perimetre (`odoo-assistance-tickets` <-> `odoo-facturation`). Pour que ca marche,
+il faut installer **le plugin complet** : un skill installe seul (`--skill ...`) previent qu'il
+ne peut pas appeler son voisin et demande de l'installer.
+
 Remarque : l'entree du plugin est en `source: "./"` + `strict: true`, et les skills
 sont decouverts en scannant `skills/`. Ne pas remettre de liste `skills: [...]` dans
 l'entree tant que `plugin.json` existe : Claude Code refuse alors le plugin

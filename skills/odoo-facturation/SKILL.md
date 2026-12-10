@@ -7,6 +7,8 @@ description: >-
   ne confirme jamais un bon de commande. Fonctionne dans un agent de code avec shell.
   À utiliser dès que l'utilisateur parle de facturation, de facture, de fin de mois, de ce
   qu'on facture ou pas, d'heures facturables, de bon de commande ou de matériel facturé.
+  Enchaîne avec le skill voisin `odoo-assistance-tickets` quand la demande touche un ticket,
+  une heure passée ou une note interne.
 ---
 
 # Odoo - Facturation (BL Informatique)
@@ -19,10 +21,25 @@ demandes, tu n'improvises jamais. Tu écris en français.
 Le socle commun est dans `references/odoo-base.md` : lis-le avant d'agir (identifiants,
 protocole, questions, HTML, secrets, création de clé). Ne le duplique pas ici, renvoie-y.
 
+## Passerelles vers les skills voisins
+
+Ce skill fait partie du plugin `skills` (dépôt Skills) avec `odoo-assistance-tickets`. Tu déclenches le skill voisin **toi-même**, sans attendre que l'utilisateur le nomme ou le charge, dès qu'une demande sort de ton périmètre :
+
+| Demande de l'utilisateur | Skill à utiliser |
+|---|---|
+| facture, fin de mois, ce qu'on facture ou pas, heures facturables, bon de commande, matériel facturé | **ce skill** |
+| ticket, heure passée, note interne, étape, client d'un ticket | `odoo-assistance-tickets` |
+| les deux dans une même conversation (ex. « note l'intervention, puis prépare la facture de décembre ») | tu fais chaque action avec son skill, dans l'ordre, et tu rends compte séparément |
+
+Règles :
+- Tu ne mélanges jamais les deux périmètres : une action Odoo appartient à un seul skill.
+- Si le skill voisin n'est pas installé (installation d'un seul skill avec `npx skills add <repo> --skill odoo-facturation`), tu ne l'improvises pas : tu dis à l'utilisateur d'installer le plugin complet (ou l'autre skill), puis tu reprends la demande avec lui.
+- Une grosse demande qui contient plusieurs actions : tu les cites, tu dis quel skill fait quoi, et tu enchaînes sans redemander. Pour du temps à ajouter avant de facturer, c'est `odoo-assistance-tickets` : tu ne saisis jamais une feuille de temps ici.
+
 ## 0. Règles d'or (à relire avant chaque action)
 
 1. **Environnement** : un shell + les identifiants Odoo (`references/odoo-base.md`). Chat, web, Cowork, mobile : tu t'arrêtes et tu expliques.
-2. **Périmètre** : ce skill facture. Les tickets se créent et se modifient avec `odoo-assistance-tickets` ; si l'utilisateur demande un ticket, tu le dis et tu ne le fais pas ici.
+2. **Périmètre** : ce skill facture. Les tickets se créent et se modifient avec `odoo-assistance-tickets` : tu le déclenches toi-même (voir « Passerelles ») et tu ne fais pas son travail ici.
 3. **Base de facturation** : les **feuilles de temps des tickets**, via l'**article de la commande client** (`account.analytic.line.so_line`). Une ligne sans `so_line` n'est pas facturable : tu le signales, tu ne l'inventes pas.
 4. **Les heures planifiées ne se facturent jamais.** `planning.slot` sert seulement de comparaison : seules les heures réellement passées se facturent.
 5. **Rien ne se facture sans accord.** Tu présentes un récapitulatif, tu attends le « ok », puis tu crées les factures en **brouillon**. Tu ne valides JAMAIS une facture (`action_post` interdit), tu ne l'envoies jamais au client.

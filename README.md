@@ -19,15 +19,31 @@ Skills/
 │   ├── marketplace.json      catalogue (Claude Code, Claude Desktop, OMP)
 │   └── plugin.json           manifeste du plugin (upload .zip)
 ├── skills/
-│   └── odoo-assistance-tickets/SKILL.md
+│   └── odoo-assistance-tickets/SKILL.md   un skill = une action
+├── template/
+│   ├── SKILL.md.template       gabarit d'un nouveau skill
+│   └── references/odoo-base.md   socle commun (identifiants, protocole, questions)
+├── scripts/new-skill.sh      cree skills/<nom>/ depuis le gabarit
 ├── scripts/release.sh        bump de version + rappel git
 ├── scripts/make-plugin-zip.sh    zip a uploader dans l'app Claude
 ├── scripts/mirror-to-github.sh   pousse un miroir (Forgejo -> GitHub)
 ├── docs/FORGEJO.md           ce que Forgejo ne peut pas faire
 ├── docs/INSTALL-PROMPT.md    prompts d'installation (Code, OMP, chat, Cowork)
+├── docs/ROADMAP.md           un skill par action (facturation, planning, deplacement)
 ├── LICENSE
 └── README.md
 ```
+
+## Plusieurs skills, une seule installation
+
+Un skill = une action Odoo. Les tickets sont en production ; la suite (facturation,
+planning, deplacement...) aura son propre dossier `skills/<nom>/`, jamais un skill
+fourre-tout. `docs/ROADMAP.md` liste les skills prevus et ce qu'il reste a definir.
+
+Creer un skill : `./scripts/new-skill.sh facturation` copie `template/SKILL.md.template` et le
+socle `template/references/odoo-base.md`. Le socle est copie dans chaque skill pour qu'un
+skill installe seul (`npx skills add <repo> --skill facturation`) reste complet. Le gabarit
+s'appelle `.template` pour ne pas etre decouvert comme un skill par `npx skills`.
 
 Remarque : l'entree du plugin est en `source: "./"` + `strict: true`, et les skills
 sont decouverts en scannant `skills/`. Ne pas remettre de liste `skills: [...]` dans

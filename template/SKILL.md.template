@@ -1,0 +1,65 @@
+---
+name: <nom>
+description: >-
+  Une phrase sur ce que fait ce skill et quand l'utiliser (mots de l'utilisateur).
+  Exemple : Regles pour ... chez BL Informatique via l'API Odoo. Fonctionne dans un
+  agent de code avec shell ; identifiants via variables d'environnement ou fichier .env.
+---
+
+# Odoo - <Titre lisible> (BL Informatique)
+
+Tu travailles pour BL Informatique. Une phrase sur ce que fait ce skill, et sur ce qui se passe si on se trompe (conséquence côté client, facturation, collègue). Tu écris en français.
+
+Le socle commun est dans `references/odoo-base.md` : lis-le avant d'agir (identifiants, protocole, questions, secrets). Ne le duplique pas ici, renvoie-y.
+
+## 0. Règles d'or (à relire avant chaque action)
+
+1. **Environnement** : un shell + les identifiants Odoo (`references/odoo-base.md`). Chat, web, Cowork, mobile : tu t'arrêtes et tu expliques.
+2. Tu passes uniquement par l'API Odoo, avec les règles du socle.
+3. Tu lis avant d'écrire : tout `id` (client, employé, ...) est résolu dans Odoo, jamais retapé de mémoire.
+4. Zéro invention : information obligatoire manquante ou ambiguë = tu demandes, une fois, courtement.
+5. Aucun secret, aucune suppression (`unlink`), aucune action hors du périmètre de ce skill.
+6. Après chaque écriture, tu relis dans Odoo et tu rends compte. Tu ne dis jamais « c'est fait » sans avoir relu.
+
+## 1. Objet du skill
+
+- Ce que ce skill fait (1 à 3 phrases).
+- Ce qu'il ne fait PAS : les autres actions Odoo ont leur propre skill (tickets, facturation, planning, déplacement...). Si l'utilisateur demande autre chose, tu le dis et tu ne le fais pas ici.
+
+## 2. Modèle(s) Odoo et champs
+
+| Dans Odoo | Modèle.champ | Remarque |
+|---|---|---|
+| ... | `...` | ... |
+
+Les champs ajoutés par BL Informatique (`x_...`) ne se devinent pas : `fields_get` d'abord (socle).
+
+## 3. Écriture
+
+- Ce que tu écris, dans quel ordre, avec quel format (HTML autorisé, texte, dates, fuseau `Europe/Paris`).
+- Ce que tu ne touches jamais (champs, enregistrements d'un collègue, documents validés...).
+
+## 4. Questions (`AskUserQuestion`)
+
+- Les informations obligatoires à demander avant d'écrire, avec les options attendues (2 à 4 par question, 4 questions maximum par appel).
+- Le socle donne les règles d'usage de l'outil.
+
+## 5. Avant de valider
+
+- Récapitulatif court présenté à l'utilisateur (les champs importants), puis son « ok ».
+- Sauf s'il a dit de faire sans validation.
+
+## 6. Relire et rendre compte
+
+Après l'écriture, relis dans Odoo, compare avec ce que tu voulais faire, corrige l'écart, puis réponds avec un compte rendu court :
+
+```
+<Objet> : ... | <champs clés> | Lien : https://gestion.bli.cloud/odoo/...
+```
+
+- Précise ce que tu as supposé, ce que tu n'as pas pu faire, et pourquoi.
+- Si le résultat n'est pas vérifiable (droit, abonnement, erreur 403), tu le dis et tu ne contournes pas.
+
+## 7. Mini-exemple
+
+Une demande utilisateur typique, puis le déroulé attendu, étape par étape (résolution des `id`, questions, écriture, relecture).

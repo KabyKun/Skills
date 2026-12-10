@@ -19,7 +19,10 @@ Skills/
 │   ├── marketplace.json      catalogue (Claude Code, Claude Desktop, OMP)
 │   └── plugin.json           manifeste du plugin (upload .zip)
 ├── skills/
-│   └── odoo-assistance-tickets/SKILL.md   un skill = une action
+│   ├── odoo-assistance-tickets/SKILL.md   tickets d'assistance
+│   └── odoo-facturation/
+│       ├── SKILL.md                     facturation de fin de mois
+│       └── references/odoo-base.md
 ├── template/
 │   ├── SKILL.md.template       gabarit d'un nouveau skill
 │   └── references/odoo-base.md   socle commun (identifiants, protocole, questions)

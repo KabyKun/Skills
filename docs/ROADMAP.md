@@ -23,13 +23,12 @@ propre skill, et tous vivent dans `skills/` (donc dans le plugin `skills`, insta
 
 ## Skills prévus
 
-| Skill | État | Modèles Odoo probables | À définir |
+| Skill | État | Modèles Odoo | Décisions prises |
 |---|---|---|---|
 | `odoo-assistance-tickets` | en production, ne pas toucher | `helpdesk.ticket`, `account.analytic.line`, `mail.message` | — |
-| `odoo-facturation` | à faire | `account.move`, `account.move.line`, `sale.order` | quoi facturer, à partir de quoi (tickets, temps, devis), brouillon ou validation, avoirs, règlements |
-| `odoo-planning` | à faire | `planning.slot`, `planning.plan`, `resource.resource` | qui planifie qui, quelles ressources, créneaux, absences, publication |
-| `odoo-deplacement` | à faire | zones et frais (champs `x_...` de la feuille de temps ?) | barème des zones, frais, notes de frais, matériel |
-| autres | à voir | — | — |
+| `odoo-facturation` | créé (v0.5.0) | `account.analytic.line`, `sale.order`, `sale.order.line`, `account.move`, `sale.advance.payment.inv`, `purchase.order`, `planning.slot` | base = feuilles de temps via `so_line` ; récap de fin de mois puis factures en brouillon après accord ; matériel = bon de commande brouillon seulement ; les heures planifiées ne se facturent pas ; jamais de validation ni d'envoi |
+| `odoo-planning` | à faire | `planning.slot`, `planning.plan`, `resource.resource` | les heures planifiées ne sont pas facturées (décidé) ; reste : qui planifie qui, quels créneaux, absences |
+| `odoo-deplacement` | à faire | zones et frais (champs `x_...` de la feuille de temps) | reste : barème des zones, frais, notes de frais, matériel |
 
 ## À remplir quand le contexte arrive
 

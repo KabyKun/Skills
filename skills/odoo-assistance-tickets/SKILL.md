@@ -72,19 +72,27 @@ Les mêmes variables, quel que soit l'agent qui exécute le skill :
 Ordre de recherche : **session → shell → fichier → question**. Tu t'arrêtes au premier endroit où la clé se trouve, et tu ne l'affiches jamais.
 
 1. **Environnement de la session [CC]** (le cas normal) : variables fournies par le lanceur ou les réglages de Claude Code, déjà visibles dans l'outil `Bash`. Vérifie sans afficher la valeur : `echo ${ODOO_API_KEY:+ok}` doit renvoyer `ok`.
-2. **Environnement du shell de la machine** (autres agents : Codex, OMP, Cursor, Gemini CLI...) : ces agents ne reprennent pas les variables de [CC], donc elles doivent être exportées dans le profil du shell. Même vérification (`echo ${ODOO_API_KEY:+ok}` ; PowerShell : `if ($env:ODOO_API_KEY) { "ok" }`).
-3. **Fichier `.env`** (si aucune variable n'est définie) : cherche, dans cet ordre, `.env`, `.env.local`, `odoo.env` à la racine du projet, puis `~/.config/bli/odoo.env`. Format `NOM=valeur`, une variable par ligne. Charge-le dans le shell courant sans l'afficher :
-   ```bash
-   set -a; . ./.env; set +a
-   ```
-4. **Rien trouvé** : tu t'arrêtes, tu appliques la section 1.2 (créer la clé), puis la section 1.3 (la mettre en place : par l'utilisateur ou par toi), et tu dis où la mettre selon l'agent :
+2. **Environnement du shell de la machine** (autres agents : Codex, OMP, Cursor, Gemini CLI...) : ces agents ne reprennent pas les variables de [CC], donc elles doivent être exportées dans le profil du shell de l'utilisateur. Attention : le shell de l'outil `Bash` n'est pas forcément celui de l'utilisateur (macOS : zsh ou fish souvent, bash parfois) : une variable peut être définie dans un shell et pas dans l'autre. Même vérification (`echo ${ODOO_API_KEY:+ok}` ; PowerShell : `if ($env:ODOO_API_KEY) { "ok" }`).
+3. **Fichier** (le plus fiable, indépendant du shell ; si aucune variable n'est définie) : cherche, dans cet ordre, `.env`, `.env.local`, `odoo.env` à la racine du projet, puis `~/.config/bli/odoo.env`. Format `export NOM=valeur` (POSIX) ou `NOM=valeur`, une variable par ligne ; une valeur vide compte comme absente.
+   - Lecture directe, qui marche dans **tous** les shells (bash, zsh, sh, fish) :
+     ```bash
+     grep -E '^[[:space:]]*(export[[:space:]]+)?ODOO_API_KEY=' ~/.config/bli/odoo.env | tail -1 | cut -d= -f2- | tr -d "\"'"
+     ```
+   - Charger dans le shell courant (bash, zsh, sh) :
+     ```bash
+     set -a; . ~/.config/bli/odoo.env; set +a
+     ```
+   - **fish** : `set -a; . fichier` ne marche pas ; lire avec la commande `grep` ci-dessus, ou compter sur `~/.config/fish/config.fish` qui charge déjà le fichier.
+4. **Rien trouvé** : tu t'arrêtes, tu appliques la section 1.2 (créer la clé), puis la section 1.3 (la mettre en place : par l'utilisateur ou par toi), et tu dis où la mettre selon l'agent et le shell :
 
-| Agent | Où mettre `ODOO_API_KEY` et les autres variables |
+| Contexte | Où mettre `ODOO_API_KEY` et les autres variables |
 |---|---|
 | Claude Code | réglages `env` de Claude Code (ou `~/.claude/settings.json` → `"env"`), ou `.env` du projet |
-| Shell macOS / Linux | `~/.zshrc` ou `~/.bashrc` : `export ODOO_API_KEY=...`, puis un nouveau terminal |
+| macOS / Linux, zsh | `~/.zshrc` : le bloc « BLI odoo env » (section 1.3) |
+| macOS / Linux, bash | `~/.bashrc` et `~/.bash_profile` : le même bloc |
+| macOS / Linux, fish | `~/.config/fish/config.fish` : le bloc fish (section 1.3) |
 | Windows | `setx ODOO_API_KEY "..."` puis un nouveau terminal, ou variables d'environnement utilisateur |
-| Tous | un fichier `.env` non versionné à la racine du projet (présent dans le `.gitignore`) |
+| Tous | `~/.config/bli/odoo.env` (fichier unique lu par les blocs) ou un `.env` non versionné à la racine du projet (présent dans le `.gitignore`) |
 
 Sécurité :
 - Ne demande JAMAIS le mot de passe de l'utilisateur et ne t'authentifie pas avec un mot de passe : l'authentification à deux facteurs est active sur les comptes, seule une clé API fonctionne.
@@ -114,13 +122,20 @@ Deux façons. Tu demandes toujours à l'utilisateur laquelle il préfère, tu ne
 Selon sa surface (tableau de la section 1.1) :
 
 - **Claude Code** : réglages de Claude Code → section `env`, ajouter `ODOO_URL`, `ODOO_API_KEY`, `ODOO_LOGIN`, `ODOO_DB` ; ou `~/.claude/settings.json` → `"env": { ... }`.
-- **macOS / Linux (autres agents)** : dans `~/.zshrc` (ou `~/.bashrc`), puis un nouveau terminal :
+- **macOS / Linux, zsh ou bash** : dans `~/.zshrc` (zsh) ou `~/.bashrc` / `~/.bash_profile` (bash), puis un nouveau terminal :
   ```bash
   export ODOO_URL="https://gestion.bli.cloud"
   export ODOO_API_KEY="..."
   export ODOO_LOGIN="commun@bli.cloud"
   # export ODOO_DB="..."   # seulement si plusieurs bases
   ```
+- **macOS / Linux, fish** : dans `~/.config/fish/config.fish`, puis un nouveau terminal :
+  ```fish
+  set -gx ODOO_URL https://gestion.bli.cloud
+  set -gx ODOO_API_KEY ...
+  set -gx ODOO_LOGIN commun@bli.cloud
+  ```
+  (ou le bloc qui lit `~/.config/bli/odoo.env`, étape 2 du cas B : un seul fichier pour tous les shells)
 - **Windows** : `setx ODOO_API_KEY "..."` (idem pour les autres variables), puis un nouveau terminal.
 - **Tous les agents** : un fichier `.env` à la racine du projet, présent dans le `.gitignore` :
   ```
@@ -133,16 +148,28 @@ Selon sa surface (tableau de la section 1.1) :
 
 L'utilisateur donne les quatre valeurs dans la conversation ; tu les mets en place une seule fois, sans jamais les réafficher, de façon persistante pour les prochaines conversations :
 
-1. Crée `~/.config/bli/odoo.env` (hors dépôt git) : dossier `~/.config/bli` en `700`, fichier en `600`, avec les quatre lignes `NOM=valeur`.
-2. Ajoute **une seule fois** au profil du shell (`~/.zshrc`, sinon `~/.bashrc`) un bloc marqué, sans le dupliquer s'il existe déjà :
-   ```bash
-   # BLI odoo env
-   [ -f "$HOME/.config/bli/odoo.env" ] && { set -a; . "$HOME/.config/bli/odoo.env"; set +a; }
-   ```
-   Demande l'accord avant de toucher au profil et fais une sauvegarde (`cp ~/.zshrc ~/.zshrc.bak`).
+1. Crée `~/.config/bli/odoo.env` (hors dépôt git) : dossier `~/.config/bli` en `700`, fichier en `600`, avec les quatre lignes `export NOM=valeur`. Ce fichier unique sert à tous les shells.
+2. Demande quel shell il utilise (`echo $SHELL`) et ajoute **une seule fois** le bloc marqué dans le profil de **ce** shell, sans le dupliquer s'il existe déjà :
+   - bash / zsh / sh :
+     ```bash
+     # BLI odoo env
+     [ -f "$HOME/.config/bli/odoo.env" ] && { set -a; . "$HOME/.config/bli/odoo.env"; set +a; }
+     ```
+     (`~/.zshrc` pour zsh ; `~/.bashrc` et `~/.bash_profile` pour bash.)
+   - fish (`~/.config/fish/config.fish`) :
+     ```fish
+     # BLI odoo env
+     if test -f "$HOME/.config/bli/odoo.env"
+         for line in (string match -v -r '^\s*(#|$)' < "$HOME/.config/bli/odoo.env")
+             set -l kv (string split -m 1 '=' -- (string replace -r '^\s*export\s+' '' -- $line))
+             set -gx $kv[1] (string trim -c '"' -- $kv[2])
+         end
+     end
+     ```
+   Demande l'accord avant de toucher au profil et fais une sauvegarde (`cp <profil> <profil>.bak`).
 3. Si la session est [CC], ajoute aussi les variables dans `~/.claude/settings.json` → `"env"` : fusionne le JSON (ne réécris pas le fichier), sauvegarde `settings.json.bak`, et demande l'accord avant.
 4. Sous Windows : `setx` pour chaque variable, ou le `.env` ci-dessus pour les agents qui le lisent.
-5. Vérifie sans afficher : `echo ${ODOO_API_KEY:+ok}` → `ok`, puis un appel de test `res.users/search_read` (section 1.4). Si 401, la clé est mauvaise : reprends la section 1.2.
+5. Vérifie sans afficher : `echo ${ODOO_API_KEY:+ok}` → `ok` (dans le shell de l'utilisateur : `zsh -ic`, `bash -ic`, `fish -ic`), puis un appel de test `res.users/search_read` (section 1.4). Si 401, la clé est mauvaise : reprends la section 1.2.
 6. Dis à l'utilisateur ce qui est en place, où, et que c'est persistant pour les prochaines conversations.
 
 Règles de sécurité pour le cas B :

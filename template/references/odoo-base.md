@@ -24,29 +24,56 @@ Si tu n'as pas de shell (pas d'outil `Bash`) ou aucun identifiant Odoo accessibl
 | `ODOO_LOGIN` | identifiant de connexion (ex. `commun@bli.cloud`) |
 | `ODOO_DB` | nom de la base (seulement si le serveur en héberge plusieurs) |
 
-1. **Session Claude Code** : variables fournies par le lanceur ou les réglages. Vérifie sans afficher : `echo ${ODOO_API_KEY:+ok}` → `ok`.
-2. **Shell de la machine** (autres agents) : variables exportées dans le profil. Même vérification (`if ($env:ODOO_API_KEY) { "ok" }` sous PowerShell).
-3. **Fichier `.env`** : `.env`, `.env.local`, `odoo.env` à la racine du projet, puis `~/.config/bli/odoo.env`. Charge-le sans l'afficher :
-   ```bash
-   set -a; . ./.env; set +a
-   ```
+1. **Session de l'agent** : variables déjà présentes dans les outils (Bash). Vérifie sans afficher : `echo ${ODOO_API_KEY:+ok}` → `ok` (PowerShell : `if ($env:ODOO_API_KEY) { "ok" }`).
+2. **Shell de la machine** : variables exportées dans le profil du shell de l'utilisateur. Attention : le shell de l'outil `Bash` n'est pas forcément celui de l'utilisateur (macOS : zsh ou fish souvent, bash parfois) : une variable peut être définie dans un shell et pas dans l'autre. Même vérification, sans afficher.
+3. **Fichier** (le plus fiable, indépendant du shell) : `.env`, `.env.local`, `odoo.env` à la racine du projet, puis `~/.config/bli/odoo.env`. Format `export NOM=valeur` (POSIX) ou `NOM=valeur`. Une valeur vide (`ODOO_API_KEY=`) compte comme absente.
+   - Lecture directe, qui marche dans **tous** les shells (bash, zsh, sh, fish) :
+     ```bash
+     grep -E '^[[:space:]]*(export[[:space:]]+)?ODOO_API_KEY=' ~/.config/bli/odoo.env | tail -1 | cut -d= -f2- | tr -d "\"'"
+     ```
+   - Charger dans le shell courant (bash, zsh, sh) :
+     ```bash
+     set -a; . ~/.config/bli/odoo.env; set +a
+     ```
+   - **fish** : `set -a; . fichier` ne marche pas. Lire avec la commande `grep` ci-dessus, ou compter sur `~/.config/fish/config.fish` qui charge déjà le fichier :
+     ```fish
+     for line in (string match -v -r '^\s*(#|$)' < ~/.config/bli/odoo.env)
+         set -l kv (string split -m 1 '=' -- (string replace -r '^\s*export\s+' '' -- $line))
+         set -gx $kv[1] (string trim -c '"' -- $kv[2])
+     end
+     ```
 4. **Rien trouvé** : tu t'arrêtes, tu fais créer la clé (voir plus bas), puis tu la mets en place ou tu la fais mettre en place par l'utilisateur.
 
-Où mettre les variables, selon l'agent :
+Où mettre les variables, selon l'agent et le shell :
 
-| Agent | Où |
+| Contexte | Où |
 |---|---|
 | Claude Code | réglages `env` de Claude Code, ou `~/.claude/settings.json` → `"env"` |
-| Shell macOS / Linux | `~/.zshrc` ou `~/.bashrc` : `export ODOO_API_KEY=...`, puis nouveau terminal |
+| macOS / Linux, zsh | `~/.zshrc` (le fichier lu par zsh) |
+| macOS / Linux, bash | `~/.bashrc` et `~/.bash_profile` (bash lit l'un ou l'autre) |
+| macOS / Linux, fish | `~/.config/fish/config.fish` (bloc fish ci-dessous) |
 | Windows | `setx ODOO_API_KEY "..."`, puis nouveau terminal |
-| Tous | un `.env` non versionné à la racine du projet (dans le `.gitignore`) |
+| Tous | `~/.config/bli/odoo.env` (fichier unique lu par les blocs) ou un `.env` non versionné à la racine du projet |
 
 Mise en place par l'utilisateur (recommandé) ou, s'il le demande explicitement, par l'assistant :
-- fichier persistant hors dépôt : `~/.config/bli/odoo.env` (dossier `700`, fichier `600`) + un bloc marqué une seule fois dans le profil du shell :
+- fichier persistant hors dépôt : `~/.config/bli/odoo.env` (dossier `700`, fichier `600`), avec `export ODOO_URL=...`, `export ODOO_API_KEY=...`, `export ODOO_LOGIN=...`, `export ODOO_DB=...` (optionnel) ;
+- un bloc marqué **une seule fois** dans le profil du shell de l'utilisateur (`echo $SHELL` dit lequel ; ne pas mettre le bloc zsh dans `config.fish` ni l'inverse) :
+
   ```bash
   # BLI odoo env
   [ -f "$HOME/.config/bli/odoo.env" ] && { set -a; . "$HOME/.config/bli/odoo.env"; set +a; }
   ```
+
+  ```fish
+  # BLI odoo env
+  if test -f "$HOME/.config/bli/odoo.env"
+      for line in (string match -v -r '^\s*(#|$)' < "$HOME/.config/bli/odoo.env")
+          set -l kv (string split -m 1 '=' -- (string replace -r '^\s*export\s+' '' -- $line))
+          set -gx $kv[1] (string trim -c '"' -- $kv[2])
+      end
+  end
+  ```
+- au besoin, le fichier seul suffit : la lecture directe par `grep` marche dans tous les shells ;
 - dans ce cas : accord avant de toucher au profil ou aux réglages, sauvegarde `.bak`, vérification sans afficher, et la clé n'est jamais écrite dans un commit, une note Odoo, un ticket, un e-mail ou un chat.
 
 Sécurité :
